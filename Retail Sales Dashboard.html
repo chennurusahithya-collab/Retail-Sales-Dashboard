@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Retail Sales Dashboard</title>
+<meta name="claude:search" content="A retail sales dashboard for a Power BI learning project. Upload a sales CSV or add orders, filter by region and category, and see totals and charts. Includes official tool links.">
+<style>
+:root{box-sizing:border-box;--bg:#f3f6f5;--card:#fff;--ink:#14302b;--mute:#566b66;--line:#d3dedb;--a:#0f766e;--b:#d99a06;--c:#4757a6;--d:#b4466b;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0f1d1a;--card:#172925;--ink:#e6f0ed;--mute:#9db3ad;--line:#2c443e;--a:#38b2a6}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0f1d1a;--card:#172925;--ink:#e6f0ed;--mute:#9db3ad;--line:#2c443e;--a:#38b2a6}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
+main{max-width:980px;margin:auto;padding:20px 16px}
+h1{margin:0 0 4px;font-size:26px}h2{font-size:16px;margin:0 0 10px}p{margin:4px 0;color:var(--mute)}
+.g{display:grid;gap:12px;margin:14px 0;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr))}
+.k{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+section,.kpi{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px;min-width:0}
+.kpi b{display:block;font-size:23px;color:var(--a)}
+select,input,button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:7px 9px;max-width:100%}
+button{background:var(--a);color:var(--bg);cursor:pointer}button:disabled{opacity:.5}
+svg{width:100%;height:auto;fill:var(--mute);font-size:11px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+a{color:var(--a)}
+</style></head><body><main>
+<h1>Retail Sales Dashboard</h1>
+<p id="status">Showing sample data. Connecting to storage…</p>
+<div class="row"><label>Region <select id="fr"></select></label><label>Category <select id="fc"></select></label></div>
+<div class="g k" id="kpis"></div>
+<div class="g"><section><h2>Sales by category</h2><div id="bar"></div></section>
+<section><h2>Monthly sales</h2><div id="line"></div></section>
+<section><h2>Sales by region</h2><div id="donut"></div></section></div>
+<div class="g">
+<section><h2>Upload your sales CSV</h2><p>Columns: Order ID, Order Date (YYYY-MM-DD), Product Name, Product Category, Region, Quantity, Unit Price, Sales Amount, Profit. Uploading replaces the saved data.</p><input type="file" id="file" accept=".csv" disabled></section>
+<section><h2>Add one order</h2><div class="row" id="form"></div><p><button id="add" disabled>Save order</button></p></section>
+</div>
+<section><h2>Project tools</h2><div class="row">
+<a href="https://learn.microsoft.com/en-us/power-bi/fundamentals/desktop-get-the-desktop" target="_blank" rel="noopener">Get Power BI Desktop</a>
+<a href="https://app.powerbi.com" target="_blank" rel="noopener">Power BI Service</a>
+<a href="https://office.com/excel" target="_blank" rel="noopener">Excel</a>
+<a href="https://chatgpt.com" target="_blank" rel="noopener">ChatGPT</a>
+<a href="https://gemini.google.com" target="_blank" rel="noopener">Google Gemini</a></div></section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const H=['Order ID','Order Date','Product Name','Product Category','Region','Quantity','Unit Price','Sales Amount','Profit'];
+// row: [id,date,product,category,region,qty,price,sales,profit]
+const sample=[['S1','2026-01-12','Laptop','Electronics','South',2,45000,90000,9000],['S2','2026-02-03','Chair','Furniture','North',6,2500,15000,3000],['S3','2026-03-18','Notebook','Stationery','East',100,60,6000,1500],['S4','2026-04-09','Phone','Electronics','West',4,15000,60000,7200],['S5','2026-05-22','Desk','Furniture','South',3,7000,21000,4200],['S6','2026-06-15','Pen set','Stationery','North',80,120,9600,2400]];
+let rows=sample,saved=[],ref=null;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const fmt=n=>'₹'+Math.round(n).toLocaleString('en-IN');
+const col=['var(--a)','var(--b)','var(--c)','var(--d)'];
+function options(sel,i){const v=sel.value;sel.innerHTML='<option value="">All</option>'+[...new Set(rows.map(r=>r[i]))].map(x=>`<option>${esc(x)}</option>`).join('');sel.value=v;if(sel.selectedIndex<0)sel.value=''}
+function group(d,key){const m={};d.forEach(r=>{const k=key(r);m[k]=(m[k]||0)+r[7]});return Object.entries(m)}
+function draw(){
+ const d=rows.filter(r=>(!$('fr').value||r[4]===$('fr').value)&&(!$('fc').value||r[3]===$('fc').value));
+ const sum=i=>d.reduce((s,r)=>s+r[i],0);
+ $('kpis').innerHTML=[['Total sales',fmt(sum(7))],['Total profit',fmt(sum(8))],['Total quantity',sum(5)],['Total orders',new Set(d.map(r=>r[0])).size]].map(k=>`<div class="kpi">${k[0]}<b>${k[1]}</b></div>`).join('');
+ const cat=group(d,r=>r[3]),cm=Math.max(1,...cat.map(x=>x[1]));
+ $('bar').innerHTML=cat.map(([n,v])=>`<div>${esc(n)}: ${fmt(v)}<div style="height:12px;background:var(--a);width:${Math.max(0,v/cm*100)}%"></div></div>`).join('')||'<p>No data</p>';
+ const mo=group(d,r=>r[1].slice(0,7)).sort(),mm=Math.max(1,...mo.map(x=>x[1]));
+ const pt=mo.map((x,i)=>[mo.length>1?30+i*240/(mo.length-1):150,120-x[1]/mm*100]);
+ const step=Math.ceil(mo.length/6)||1;
+ $('line').innerHTML=`<svg viewBox="0 0 300 145"><polyline fill="none" stroke="var(--a)" stroke-width="2" points="${pt.join(' ')}"/>${pt.map((p,i)=>`<circle cx="${p[0]}" cy="${p[1]}" r="3"><title>${esc(mo[i][0])}: ${fmt(mo[i][1])}</title></circle>`+(i%step?'':`<text x="${p[0]}" y="140" text-anchor="middle">${esc(mo[i][0].slice(2))}</text>`)).join('')}</svg>`;
+ const rg=group(d,r=>r[4]),t=rg.reduce((s,x)=>s+x[1],0)||1;let off=25;
+ $('donut').innerHTML=`<svg viewBox="0 0 42 42" style="max-width:150px">${rg.map((x,i)=>{const p=x[1]/t*100,c=`<circle cx="21" cy="21" r="15.915" fill="none" stroke="${col[i%4]}" stroke-width="7" stroke-dasharray="${p} ${100-p}" stroke-dashoffset="${off}"/>`;off-=p;return c}).join('')}</svg>`+rg.map((x,i)=>`<div><span style="color:${col[i%4]}">■</span> ${esc(x[0])}: ${Math.round(x[1]/t*100)}%</div>`).join('');
+}
+function refresh(){options($('fr'),4);options($('fc'),3);draw()}
+function clean(a){
+ let date=String(a[1]).trim(),m=date.match(/^(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})$/);
+ if(m)date=`${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`;
+ const n=v=>Number(String(v??'').replace(/[,₹ ]/g,''))||0;
+ const q=n(a[5]),p=n(a[6]);
+ return [a[0],date,a[2],a[3],a[4]].map(v=>String(v??'').trim()).map((v,i)=>i===1?date:v).concat(q,p,n(a[7])||q*p,n(a[8]));
+}
+const valid=r=>r[0]&&/^\d{4}-\d{2}-\d{2}$/.test(r[1])&&r[3]&&r[4];
+function parse(text){
+ const out=[[]];let c='',quo=false;
+ for(let i=0;i<text.length;i++){const ch=text[i];
+  if(quo){if(ch==='"'){if(text[i+1]==='"'){c+='"';i++}else quo=false}else c+=ch}
+  else if(ch==='"')quo=true;else if(ch===','){out.at(-1).push(c);c=''}
+  else if(ch==='\n'){out.at(-1).push(c);c='';out.push([])}else if(ch!=='\r')c+=ch}
+ out.at(-1).push(c);return out;
+}
+async function save(next,msg){
+ try{await ref.set({rows:JSON.stringify(next)});$('status').textContent=msg}
+ catch(e){$('status').textContent='Could not save. You may only have view access, or the file is too large.'}
+}
+$('file').onchange=async e=>{
+ const f=e.target.files[0];if(!f)return;
+ const all=parse((await f.text()).replace(/^\uFEFF/,''));
+ const at=H.map(h=>all[0].findIndex(x=>x.trim().toLowerCase()===h.toLowerCase()));
+ if(at.includes(-1)){$('status').textContent='Missing column: '+H[at.indexOf(-1)];return}
+ const seen=new Set(),good=[];
+ all.slice(1).forEach(l=>{const r=clean(at.map(i=>l[i])),k=JSON.stringify(r);if(valid(r)&&!seen.has(k)){seen.add(k);good.push(r)}});
+ e.target.value='';
+ if(!good.length){$('status').textContent='No usable rows found. Check the dates and columns.';return}
+ save(good,`Saved ${good.length} rows.`);
+};
+$('form').innerHTML=H.map((h,i)=>`<input id="i${i}" aria-label="${h}" placeholder="${h}" type="${i===1?'date':i>4?'number':'text'}">`).join('');
+$('add').onclick=()=>{
+ const r=clean(H.map((h,i)=>$('i'+i).value));
+ if(!valid(r)){$('status').textContent='Fill in Order ID, date, category and region.';return}
+ save([...saved,r],'Order saved.');
+};
+$('fr').onchange=$('fc').onchange=draw;
+refresh();
+(async()=>{
+ const db=window.claude?await window.claude.use('db'):null;
+ if(!db){$('status').textContent='Showing sample data. Sign in to save your own.';return}
+ const doc=db.doc('sales/main');
+ doc.onSnapshot(s=>{
+  if(!s.exists&&s.metadata&&s.metadata.fromCache)return;
+  try{saved=s.exists?JSON.parse(s.data().rows):[]}catch(e){$('status').textContent='Saved data could not be read.';return}
+  ref=doc;rows=saved.length?saved:sample;
+  $('file').disabled=$('add').disabled=false;
+  $('status').textContent=saved.length?`Showing ${saved.length} saved rows.`:'Showing sample data. Upload a CSV to use your own.';
+  refresh();
+ },()=>{$('status').textContent='Storage is unavailable. Showing sample data.'});
+})();
+</script></body></html>
